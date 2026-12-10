@@ -3,10 +3,9 @@ import os
 import re
 import threading
 import time
-from tkinter import Button, Label
 import cv2
 import mysql.connector
-from PIL import Image, ImageTk
+from PIL import Image
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE_DIR, "data")
@@ -84,6 +83,8 @@ def load_photo(path, size):
     if not path or not os.path.exists(path):
         return None
     try:
+        from PIL import ImageTk
+
         img = Image.open(path)
         img = img.resize(size, Image.LANCZOS)
         return ImageTk.PhotoImage(img)
@@ -95,6 +96,8 @@ def create_image_label(
     parent, path, size, fallback_text="Image Unavailable", bg="lightgray", fg="black"
 ):
     """Create a Tkinter Label with an image if available, or a safe fallback label."""
+    from tkinter import Label
+
     photo = load_photo(path, size)
     if photo is not None:
         lbl = Label(parent, image=photo, bd=0)
@@ -106,6 +109,8 @@ def create_image_label(
 
 def create_back_button(parent, window):
     """Place a consistent Back button on a sub-window header to return to the main menu."""
+    from tkinter import Button
+
     btn = Button(
         parent,
         text="< Back",
