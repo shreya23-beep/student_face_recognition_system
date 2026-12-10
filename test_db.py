@@ -4,7 +4,7 @@ try:
     conn = mysql.connector.connect(
         host="localhost",
         user="root",
-        password="zcbmqet@787878",
+        password="plmqaz999",
         database="face_recognizer",
     )
     my_cursor = conn.cursor()
