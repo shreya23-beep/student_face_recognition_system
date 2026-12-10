@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% set show_back = True %}
+
+{% block header_title %}TRAIN DATA SET{% endblock %}
+
+{% block content %}
+<div class="panel" style="max-width: 780px; margin: 0 auto; text-align: center;">
+  <h2>LBPH Face Classifier Training</h2>
+  <p style="color: var(--muted); margin-bottom: 18px;">
+    Trains OpenCV LBPH on all captured 200x200 face samples for registered students and generates <code>classifier.xml</code> &amp; <code>labels.json</code>.
+  </p>
+
+  <div id="datasetSummary" style="margin-bottom: 20px; text-align: left;"></div>
+
+  <button id="trainBtn" class="btn" style="font-size: 1.15rem; padding: 14px 36px;" onclick="runTraining()">
+    TRAIN DATA
+  </button>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function loadSummary() {
+    const res = await fetch("/api/dataset-summary");
+    const data = await res.json();
+    const el = document.getElementById("datasetSummary");
+    const entries = Object.entries(data.summary || {});
+    if (!entries.length) {
+      el.innerHTML = '<div class="alert show alert-info">No captured face samples found yet in <code>data/</code>. Register a student and capture 5 samples first.</div>';
+      return;
+    }
+    el.innerHTML = `
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>USN</th><th>Captured Face Samples</th></tr></thead>
+          <tbody>
+            ${entries.map(([u, c]) => `<tr><td>${u}</td><td>${c}</td></tr>`).join("")}
+          </tbody>
+        </table>
+      </div>`;
+  }
+
+  async function runTraining() {
+    clearAlert();
+    const btn = document.getElementById("trainBtn");
+    btn.disabled = true;
+    btn.textContent = "Training...";
+    try {
+      const res = await fetch("/api/train", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) return showAlert(data.error || "Training failed.", "error");
+      let msg = `${data.message} Trained ${data.samples_trained} samples for USN(s): ${(data.usns || []).join(", ")}.`;
+      if (data.skipped_usns && data.skipped_usns.length) {
+        msg += ` Skipped unregistered USN(s): ${data.skipped_usns.join(", ")}.`;
+      }
+      showAlert(msg, "success");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "TRAIN DATA";
+    }
+  }
+
+  loadSummary();
+</script>
+{% endblock %}

@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+{% set show_back = True %}
+
+{% block header_title %}ATTENDANCE MANAGEMENT SYSTEM{% endblock %}
+
+{% block content %}
+<div class="split-grid">
+  <section class="panel">
+    <h2>Student Attendance Details</h2>
+    <div class="form-grid">
+      <div class="field">
+        <label for="attenUsn">USN</label>
+        <input id="attenUsn" type="text" placeholder="4GW25CS097" />
+      </div>
+      <div class="field">
+        <label for="attenName">Name</label>
+        <input id="attenName" type="text" />
+      </div>
+      <div class="field">
+        <label for="attenDep">Department</label>
+        <input id="attenDep" type="text" />
+      </div>
+      <div class="field">
+        <label for="attenTime">Time</label>
+        <input id="attenTime" type="text" />
+      </div>
+      <div class="field">
+        <label for="attenDate">Date</label>
+        <input id="attenDate" type="text" />
+      </div>
+      <div class="field">
+        <label for="attenStatus">Attendance Status</label>
+        <select id="attenStatus">
+          <option value="Status">Status</option>
+          <option value="Present">Present</option>
+          <option value="Absent">Absent</option>
+        </select>
+      </div>
+    </div>
+
+    <input id="csvUploadInput" type="file" accept=".csv" style="display: none;" onchange="uploadCsv(this)" />
+    <div class="btn-row">
+      <button class="btn" type="button" onclick="document.getElementById('csvUploadInput').click()">Import CSV</button>
+      <a class="btn" style="text-decoration:none; display:inline-block;" href="{{ url_for('api_export_attendance') }}">Export CSV</a>
+      <button class="btn" type="button" onclick="updateRecord()">Update</button>
+      <button class="btn btn-red" type="button" onclick="deleteSelected()">Delete</button>
+      <button class="btn btn-gray" type="button" onclick="resetFields()">Reset</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Attendance Records</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th><input type="checkbox" id="selectAllBox" onclick="toggleSelectAll(this)" /></th>
+            <th>USN</th>
+            <th>Name</th>
+            <th>Department</th>
+            <th>Time</th>
+            <th>Date</th>
+            <th>Attendance</th>
+          </tr>
+        </thead>
+        <tbody id="attendanceBody"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let records = [];
+  let selectedIndex = -1;
+
+  function renderAttendance(rows) {
+    records = rows || [];
+    selectedIndex = -1;
+    document.getElementById("selectAllBox").checked = false;
+    const tbody = document.getElementById("attendanceBody");
+    tbody.innerHTML = "";
+
+    if (!records.length) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#5b6b84;">No attendance records found.</td></tr>';
+      return;
+    }
+
+    records.forEach((r, idx) => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td><input type="checkbox" class="row-check" data-idx="${idx}" onclick="event.stopPropagation()" /></td>
+        <td>${r[0] || ""}</td>
+        <td>${r[1] || ""}</td>
+        <td>${r[2] || ""}</td>
+        <td>${r[3] || ""}</td>
+        <td>${r[4] || ""}</td>
+        <td>${r[5] || ""}</td>
+      `;
+      tr.onclick = () => {
+        selectedIndex = idx;
+        document.querySelectorAll("#attendanceBody tr").forEach(el => el.classList.remove("selected-row"));
+        tr.classList.add("selected-row");
+        document.getElementById("attenUsn").value = r[0] || "";
+        document.getElementById("attenName").value = r[1] || "";
+        document.getElementById("attenDep").value = r[2] || "";
+        document.getElementById("attenTime").value = r[3] || "";
+        document.getElementById("attenDate").value = r[4] || "";
+        document.getElementById("attenStatus").value = (r[5] === "Present" || r[5] === "Absent") ? r[5] : "Status";
+      };
+      tbody.appendChild(tr);
+    });
+  }
+
+  function toggleSelectAll(master) {
+    document.querySelectorAll(".row-check").forEach(cb => {
+      cb.checked = master.checked;
+    });
+  }
+
+  function resetFields() {
+    selectedIndex = -1;
+    document.getElementById("attenUsn").value = "";
+    document.getElementById("attenName").value = "";
+    document.getElementById("attenDep").value = "";
+    document.getElementById("attenTime").value = "";
+    document.getElementById("attenDate").value = "";
+    document.getElementById("attenStatus").value = "Status";
+  }
+
+  async function loadAttendance() {
+    const res = await fetch("/api/attendance");
+    const data = await res.json();
+    renderAttendance(data.records || []);
+  }
+
+  async function uploadCsv(input) {
+    clearAlert();
+    if (!input.files.length) return;
+    const fd = new FormData();
+    fd.append("file", input.files[0]);
+    const res = await fetch("/api/attendance/import", { method: "POST", body: fd });
+    const data = await res.json();
+    input.value = "";
+    if (!res.ok) return showAlert(data.error || "Import failed.", "error");
+    renderAttendance(data.records || []);
+    showAlert(data.message, "success");
+  }
+
+  async function updateRecord() {
+    clearAlert();
+    if (selectedIndex < 0) return showAlert("Please click a row from the table to update.", "error");
+    const payload = {
+      usn: document.getElementById("attenUsn").value.trim().toUpperCase(),
+      name: document.getElementById("attenName").value.trim(),
+      department: document.getElementById("attenDep").value.trim(),
+      time: document.getElementById("attenTime").value.trim(),
+      date: document.getElementById("attenDate").value.trim(),
+      status: document.getElementById("attenStatus").value.trim(),
+    };
+    const res = await fetch(`/api/attendance/${selectedIndex}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok) return showAlert(data.error || "Update failed.", "error");
+    renderAttendance(data.records || []);
+    showAlert(data.message, "success");
+  }
+
+  async function deleteSelected() {
+    clearAlert();
+    const checked = Array.from(document.querySelectorAll(".row-check:checked")).map(cb => Number(cb.dataset.idx));
+    const indices = checked.length ? checked : (selectedIndex >= 0 ? [selectedIndex] : []);
+    if (!indices.length) return showAlert("Please select a record from the table to delete.", "error");
+    if (!confirm(`Delete ${indices.length} selected attendance record(s)?`)) return;
+
+    const res = await fetch("/api/attendance", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ indices }),
+    });
+    const data = await res.json();
+    if (!res.ok) return showAlert(data.error || "Delete failed.", "error");
+    resetFields();
+    renderAttendance(data.records || []);
+    showAlert(data.message, "success");
+  }
+
+  loadAttendance();
+</script>
+{% endblock %}

@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% set show_back = True %}
+
+{% block header_title %}FACE RECOGNITION{% endblock %}
+
+{% block content %}
+<div class="split-grid">
+  <section class="panel">
+    <h2>Live Browser Camera Recognition</h2>
+    <div class="camera-stage">
+      <video id="recVideo" autoplay playsinline muted></video>
+      <canvas id="recOverlay"></canvas>
+    </div>
+    <div class="btn-row" style="justify-content: center;">
+      <button id="startRecBtn" class="btn" type="button" onclick="startRecognition()">Face Recognition (Start Camera)</button>
+      <button id="stopRecBtn" class="btn btn-red" type="button" onclick="stopRecognition()" disabled>Stop Camera</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Live Recognition Log</h2>
+    <p style="color: var(--muted); font-size: 0.9rem; margin-bottom: 12px;">
+      Matched faces appear with a green box showing USN, Name, Dept, and Confidence. Attendance is automatically marked once per day.
+    </p>
+    <div id="recLog" class="table-wrap" style="padding: 12px; min-height: 280px;">
+      <p style="color: var(--muted);">Click <strong>Face Recognition (Start Camera)</strong> to begin.</p>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let recStream = null;
+  let recActive = false;
+  let inFlight = false;
+  let recTimer = null;
+
+  function drawDetections(data) {
+    const video = document.getElementById("recVideo");
+    const canvas = document.getElementById("recOverlay");
+    canvas.width = video.videoWidth || 640;
+    canvas.height = video.videoHeight || 480;
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    const sx = canvas.width / (data.frame_width || canvas.width);
+    const sy = canvas.height / (data.frame_height || canvas.height);
+
+    const logEl = document.getElementById("recLog");
+    const faces = data.faces || [];
+    if (!faces.length) {
+      logEl.innerHTML = '<p style="color: var(--muted);">Camera active — no face detected in frame.</p>';
+      return;
+    }
+
+    const cards = [];
+    for (const f of faces) {
+      const x = f.x * sx;
+      const y = f.y * sy;
+      const w = f.w * sx;
+      const h = f.h * sy;
+
+      let color = "#ff3b30";
+      let lines = ["Unknown Face", `Dist: ${f.distance}`];
+
+      if (f.recognized && f.in_db) {
+        color = "#00e676";
+        lines = [
+          `USN: ${f.usn} (${f.confidence}%)`,
+          `Name: ${f.name}`,
+          `Dept: ${f.dep}`,
+        ];
+        if (f.attendance_marked) lines.push("Attendance: Marked");
+      } else if (f.recognized && !f.in_db) {
+        color = "#ffab00";
+        lines = [`USN ${f.usn} Not in DB`, "Retrain Model"];
+      }
+
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(x, y, w, h);
+
+      ctx.font = "bold 16px Segoe UI";
+      const lineH = 22;
+      const startY = y >= lineH * lines.length + 10
+        ? y - lineH * (lines.length - 1) - 8
+        : y + h + 22;
+
+      lines.forEach((txt, i) => {
+        const ty = startY + i * lineH;
+        const tw = ctx.measureText(txt).width;
+        ctx.fillStyle = "rgba(0, 0, 0, 0.58)";
+        ctx.fillRect(x - 2, ty - 16, tw + 8, 20);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(txt, x + 2, ty);
+      });
+
+      cards.push(`
+        <div style="padding: 10px; border: 1px solid #d5e0f0; border-left: 4px solid ${color}; border-radius: 6px; margin-bottom: 8px;">
+          <strong>${f.recognized ? f.usn : "Unknown Face"}</strong>
+          ${f.in_db ? ` — ${f.name} (${f.dep}) | Match: ${f.confidence}%` : ` (Dist: ${f.distance})`}
+          ${f.marked_now ? '<span class="badge" style="background:#e6f7ec;color:#13612b;margin-left:6px;">Marked Just Now</span>' : (f.attendance_marked ? '<span class="badge" style="margin-left:6px;">Already Marked Today</span>' : '')}
+        </div>
+      `);
+    }
+    logEl.innerHTML = cards.join("");
+  }
+
+  async function processFrame() {
+    if (!recActive || inFlight) return;
+    const video = document.getElementById("recVideo");
+    if (!video.videoWidth) return;
+
+    inFlight = true;
+    try {
+      const c = document.createElement("canvas");
+      c.width = video.videoWidth;
+      c.height = video.videoHeight;
+      c.getContext("2d").drawImage(video, 0, 0, c.width, c.height);
+      const image = c.toDataURL("image/jpeg", 0.8);
+
+      const res = await fetch("/api/recognize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ image }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showAlert(data.error || "Recognition error.", "error");
+        stopRecognition();
+        return;
+      }
+      drawDetections(data);
+    } catch (_) {
+    } finally {
+      inFlight = false;
+    }
+  }
+
+  async function startRecognition() {
+    clearAlert();
+    try {
+      recStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+      const video = document.getElementById("recVideo");
+      video.srcObject = recStream;
+      await video.play();
+      recActive = true;
+      document.getElementById("startRecBtn").disabled = true;
+      document.getElementById("stopRecBtn").disabled = false;
+      recTimer = setInterval(processFrame, 300);
+    } catch (err) {
+      showAlert("Could not access browser camera. Allow permission and use HTTPS or localhost.", "error");
+    }
+  }
+
+  function stopRecognition() {
+    recActive = false;
+    if (recTimer) {
+      clearInterval(recTimer);
+      recTimer = null;
+    }
+    if (recStream) {
+      recStream.getTracks().forEach(t => t.stop());
+      recStream = null;
+    }
+    const canvas = document.getElementById("recOverlay");
+    canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height);
+    document.getElementById("startRecBtn").disabled = false;
+    document.getElementById("stopRecBtn").disabled = true;
+  }
+
+  window.addEventListener("beforeunload", stopRecognition);
+</script>
+{% endblock %}

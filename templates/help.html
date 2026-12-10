@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% set show_back = True %}
+
+{% block header_title %}HELP DESK{% endblock %}
+
+{% block content %}
+<div class="panel" style="max-width: 660px; margin: 24px auto; padding: 28px;">
+  <h2>Support &amp; Quick Guide</h2>
+  <p style="font-size: 1.15rem; font-weight: 700; margin-bottom: 16px;">
+    Email: <a href="mailto:sshreyaa23@gmail.com">sshreyaa23@gmail.com</a>
+  </p>
+  <ol style="padding-left: 20px; line-height: 1.8; color: var(--text);">
+    <li>Open <strong>Student Details</strong>, enter USN (format <code>4GW25CS097</code>), and save the student.</li>
+    <li>Click <strong>Take Photo Sample</strong>, position your face in the preview, and click <strong>START</strong> to capture 5 photos.</li>
+    <li>Open <strong>Train Data</strong> and click <strong>TRAIN DATA</strong> to build the recognition model.</li>
+    <li>Open <strong>Face Recognition</strong> to start the browser camera and automatically log daily attendance.</li>
+    <li>Open <strong>Attendance</strong> to view, update, delete, import, or export CSV attendance reports.</li>
+  </ol>
+</div>
+{% endblock %}

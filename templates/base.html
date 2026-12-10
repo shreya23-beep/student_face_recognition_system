@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Face Recognition Attendance System{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  {% block top_banner %}{% endblock %}
+  <header class="nav-bar">
+    <div class="nav-left">
+      {% if show_back %}
+        <a class="back-btn" href="{{ url_for('index') }}">&lt; Back</a>
+      {% else %}
+        <span class="clock-pill" id="liveClock">--:--:-- --</span>
+      {% endif %}
+    </div>
+    <div class="nav-title">{% block header_title %}FACE RECOGNITION ATTENDANCE SYSTEM{% endblock %}</div>
+    <div class="nav-right">
+      {% if show_back %}
+        <span class="clock-pill" id="liveClock">--:--:-- --</span>
+      {% endif %}
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="statusAlert" class="alert"></div>
+    {% block content %}{% endblock %}
+  </main>
+
+  <script>
+    function updateClock() {
+      const el = document.getElementById("liveClock");
+      if (!el) return;
+      const now = new Date();
+      el.textContent = now.toLocaleTimeString("en-US", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: true,
+      });
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    function showAlert(msg, type = "info") {
+      const box = document.getElementById("statusAlert");
+      if (!box) return;
+      box.textContent = msg;
+      box.className = `alert show alert-${type}`;
+    }
+
+    function clearAlert() {
+      const box = document.getElementById("statusAlert");
+      if (box) box.className = "alert";
+    }
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

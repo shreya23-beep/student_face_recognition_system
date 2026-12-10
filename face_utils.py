@@ -25,10 +25,12 @@ RECOGNITION_DISTANCE_THRESHOLD = 60.0
 USN_PATTERN = re.compile(r"^[0-9][A-Z]{2}[0-9]{2}[A-Z]{2,3}[0-9]{3}$")
 
 DB_CONFIG = {
-    "host": "localhost",
-    "user": "root",
-    "password": "plmqaz999",
-    "database": "face_recognizer",
+    "host": os.environ.get("DB_HOST", "localhost"),
+    "port": int(os.environ.get("DB_PORT", "3306")),
+    "user": os.environ.get("DB_USER", "root"),
+    "password": os.environ.get("DB_PASSWORD", "plmqaz999"),
+    "database": os.environ.get("DB_NAME", "face_recognizer"),
+    "connection_timeout": 3,
 }
 
 

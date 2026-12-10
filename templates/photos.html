@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% set show_back = True %}
+
+{% block header_title %}CAPTURED STUDENT PHOTOS{% endblock %}
+
+{% block content %}
+<div class="panel">
+  <h2>Dataset Photo Samples</h2>
+  {% if summary %}
+    {% for usn, files in summary.items() %}
+      <div style="margin-bottom: 22px;">
+        <h3 style="color: var(--blue-dark);">USN: {{ usn }} <span class="badge">{{ files|length }} photos</span></h3>
+        <div class="photo-grid">
+          {% for fn in files %}
+            <div class="photo-item">
+              <img src="{{ url_for('serve_dataset_image', filename=fn) }}" alt="{{ fn }}" />
+              <span>{{ fn }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% endfor %}
+  {% else %}
+    <p style="color: var(--muted);">No face photos captured yet in <code>data/</code>. Go to Student Details to capture 5 samples.</p>
+  {% endif %}
+</div>
+{% endblock %}
