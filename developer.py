@@ -1,6 +1,6 @@
 from tkinter import *
 
-from face_utils import create_back_button, create_image_label, load_photo
+from face_utils import asset_path, create_back_button, create_image_label, load_photo
 
 
 class Developer:
@@ -22,7 +22,7 @@ class Developer:
 
         # ================== Background Image ==================
         self.photoimg_bg = load_photo(
-            r"C:\Users\SHREYA S\OneDrive\Pictures\Screenshots\sofware-developer-thinking-while-touching-beard-while-typing-laptop-sitting-desk-with-multiple-screens-parsing-code-focused-database-admin-working-with-team-coding-background_482257-33556.avif",
+            asset_path("dev_bg.jpg"),
             (1530, 720),
         )
         if self.photoimg_bg is not None:
@@ -37,7 +37,7 @@ class Developer:
 
         profile_lbl, self.photoimg_profile = create_image_label(
             main_frame,
-            r"C:\Users\SHREYA S\OneDrive\Pictures\WhatsApp Image 2026-05-26 at 9.32.36 PM.jpeg",
+            asset_path("dev_profile.jpg"),
             (450, 450),
             fallback_text="Developer Profile",
             bg="lightgray",

@@ -1,6 +1,6 @@
 from tkinter import *
 
-from face_utils import create_back_button, load_photo
+from face_utils import asset_path, create_back_button, load_photo
 
 
 class Help:
@@ -22,7 +22,7 @@ class Help:
 
         # ================== Background Image ==================
         self.photoimg_bg = load_photo(
-            r"C:\Users\SHREYA S\OneDrive\Pictures\Screenshots\Screenshot 2026-05-27 205841.png",
+            asset_path("help_bg.png"),
             (1530, 720),
         )
         if self.photoimg_bg is not None:

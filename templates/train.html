@@ -4,7 +4,8 @@
 {% block header_title %}TRAIN DATA SET{% endblock %}
 
 {% block content %}
-<div class="panel" style="max-width: 780px; margin: 0 auto; text-align: center;">
+<div class="panel" style="max-width: 820px; margin: 0 auto; text-align: center;">
+  <img class="panel-banner-img" style="height: 180px;" src="{{ url_for('serve_assets', filename='train_top.jpg') }}" alt="Train Dataset Top" />
   <h2>LBPH Face Classifier Training</h2>
   <p style="color: var(--muted); margin-bottom: 18px;">
     Trains OpenCV LBPH on all captured 200x200 face samples for registered students and generates <code>classifier.xml</code> &amp; <code>labels.json</code>.
@@ -12,9 +13,11 @@
 
   <div id="datasetSummary" style="margin-bottom: 20px; text-align: left;"></div>
 
-  <button id="trainBtn" class="btn" style="font-size: 1.15rem; padding: 14px 36px;" onclick="runTraining()">
+  <button id="trainBtn" class="btn" style="font-size: 1.15rem; padding: 14px 36px; margin-bottom: 18px;" onclick="runTraining()">
     TRAIN DATA
   </button>
+
+  <img class="panel-banner-img" style="height: 165px; margin-bottom: 0;" src="{{ url_for('serve_assets', filename='train_bottom.jpg') }}" alt="Train Dataset Bottom" />
 </div>
 {% endblock %}
 

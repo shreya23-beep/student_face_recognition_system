@@ -4,8 +4,10 @@
 {% block header_title %}STUDENT MANAGEMENT SYSTEM{% endblock %}
 
 {% block content %}
+<img class="centered-header-img" src="{{ url_for('serve_assets', filename='header_students.jpg') }}" alt="Students Banner" />
 <div class="split-grid">
   <section class="panel">
+    <img class="panel-banner-img" src="{{ url_for('serve_assets', filename='btn_student.jpg') }}" alt="Student Registration" />
     <h2>Student Details <span id="dbBadge" class="badge"></span></h2>
     <form id="studentForm" onsubmit="return false;">
       <div class="form-grid">
@@ -135,6 +137,7 @@
   </section>
 
   <section class="panel">
+    <img class="panel-banner-img" src="{{ url_for('serve_assets', filename='student_right.png') }}" alt="Student Records" />
     <h2>Registered Students</h2>
     <div class="search-bar">
       <select id="searchBy">

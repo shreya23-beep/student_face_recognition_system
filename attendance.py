@@ -5,6 +5,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from face_utils import (
     BASE_DIR,
+    asset_path,
     create_back_button,
     create_image_label,
     load_photo,
@@ -31,7 +32,7 @@ class Attendance:
         # Images
         f_lbl1, self.photoimg = create_image_label(
             self.root,
-            r"C:\Users\SHREYA S\OneDrive\Pictures\WhatsApp Image 2026-05-03 at 10.32.39 AM.jpeg",
+            asset_path("header_students.jpg"),
             (800, 200),
             fallback_text="Attendance System",
             bg="white",
@@ -40,7 +41,7 @@ class Attendance:
 
         f_lbl2, self.photoimg1 = create_image_label(
             self.root,
-            r"C:\Users\SHREYA S\OneDrive\Pictures\Screenshots\premium_photo-1663099992211-480782c23e08.avif",
+            asset_path("attendance_top_right.jpg"),
             (800, 200),
             fallback_text="Attendance Records",
             bg="white",
@@ -49,7 +50,7 @@ class Attendance:
 
         # bg img
         self.photoimg2 = load_photo(
-            r"C:\Users\SHREYA S\OneDrive\Pictures\WhatsApp Image 2026-05-03 at 10.01.15 AM.jpeg",
+            asset_path("bg_main.jpg"),
             (1530, 710),
         )
         if self.photoimg2 is not None:
@@ -83,7 +84,7 @@ class Attendance:
 
         f_lbl_left, self.photoimg_left = create_image_label(
             Left_frame,
-            r"C:\Users\SHREYA S\OneDrive\Pictures\Screenshots\shutterstock_1077839366_(1).jpg",
+            asset_path("attendance_left.jpg"),
             (715, 130),
             fallback_text="Attendance Details",
             bg="lightgray",

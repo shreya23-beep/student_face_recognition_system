@@ -12,6 +12,7 @@ from face_utils import (
     HAARCASCADE_PATH,
     RECOGNITION_DISTANCE_THRESHOLD,
     CameraStream,
+    asset_path,
     create_back_button,
     create_image_label,
     get_db_connection,
@@ -43,7 +44,7 @@ class Face_Recognition:
         # 1st Image Panel (Left Side)
         f_lbl, self.photoimg_top = create_image_label(
             self.root,
-            r"C:\Users\SHREYA S\OneDrive\Pictures\WhatsApp Image 2026-05-03 at 10.59.43 AM.jpeg",
+            asset_path("recog_left.jpg"),
             (650, 700),
             fallback_text="Left Panel (Image Not Found)",
             bg="darkgray",
@@ -54,7 +55,7 @@ class Face_Recognition:
         # 2nd Image Panel (Right Side)
         f_lbl_bottom, self.photoimg_bottom = create_image_label(
             self.root,
-            r"C:\Users\SHREYA S\OneDrive\Pictures\Screenshots\Screenshot 2026-05-27 213039.png",
+            asset_path("recog_right.png"),
             (950, 700),
             fallback_text="Right Panel (Image Not Found)",
             bg="gray",

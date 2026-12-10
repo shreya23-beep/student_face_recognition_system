@@ -12,43 +12,43 @@
 {% block content %}
 <div class="dashboard-grid">
   <a class="dash-card" href="{{ url_for('students_page') }}">
-    <div class="dash-icon">S</div>
+    <img class="dash-thumb" src="{{ url_for('serve_assets', filename='btn_student.jpg') }}" alt="Student Details" />
     <h3>Student Details</h3>
     <p>Register students with USN, edit records, and capture 5 face photo samples.</p>
   </a>
 
   <a class="dash-card" href="{{ url_for('recognize_page') }}">
-    <div class="dash-icon">R</div>
+    <img class="dash-thumb" src="{{ url_for('serve_assets', filename='btn_face_recog.jpg') }}" alt="Face Recognition" />
     <h3>Face Recognition</h3>
     <p>Open live browser camera recognition and mark daily attendance automatically.</p>
   </a>
 
   <a class="dash-card" href="{{ url_for('attendance_page') }}">
-    <div class="dash-icon">A</div>
+    <img class="dash-thumb" src="{{ url_for('serve_assets', filename='btn_attendance.jpg') }}" alt="Attendance" />
     <h3>Attendance</h3>
     <p>View, import, update, delete, and export attendance CSV records.</p>
   </a>
 
   <a class="dash-card" href="{{ url_for('train_page') }}">
-    <div class="dash-icon">T</div>
+    <img class="dash-thumb" src="{{ url_for('serve_assets', filename='btn_train.jpg') }}" alt="Train Data" />
     <h3>Train Data</h3>
     <p>Train the LBPH face recognition classifier from captured student samples.</p>
   </a>
 
   <a class="dash-card" href="{{ url_for('photos_page') }}">
-    <div class="dash-icon">P</div>
+    <img class="dash-thumb" src="{{ url_for('serve_assets', filename='btn_photos.jpg') }}" alt="Photos" />
     <h3>Photos</h3>
     <p>Inspect captured face samples stored in the dataset grouped by USN.</p>
   </a>
 
   <a class="dash-card" href="{{ url_for('developer_page') }}">
-    <div class="dash-icon">D</div>
+    <img class="dash-thumb" src="{{ url_for('serve_assets', filename='btn_developer.jpg') }}" alt="Developer" />
     <h3>Developer</h3>
     <p>View developer profile and project information.</p>
   </a>
 
   <a class="dash-card" href="{{ url_for('help_page') }}">
-    <div class="dash-icon">?</div>
+    <img class="dash-thumb" src="{{ url_for('serve_assets', filename='btn_help.jpg') }}" alt="Help Desk" />
     <h3>Help Desk</h3>
     <p>Support contact and quick usage instructions.</p>
   </a>

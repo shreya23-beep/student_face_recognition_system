@@ -8,6 +8,7 @@ from PIL import Image
 from face_utils import (
     CLASSIFIER_PATH,
     DATA_DIR,
+    asset_path,
     create_back_button,
     create_image_label,
     get_db_connection,
@@ -35,7 +36,7 @@ class Train:
 
         f_lbl_top, self.photoimg_top = create_image_label(
             self.root,
-            r"C:\Users\SHREYA S\OneDrive\Pictures\Screenshots\facial-recognition-collage-concept_23-2150038886.avif",
+            asset_path("train_top.jpg"),
             (1530, 325),
             fallback_text="Face Dataset Training",
             bg="lightgray",
@@ -56,7 +57,7 @@ class Train:
 
         f_lbl_bottom, self.photoimg_bottom = create_image_label(
             self.root,
-            r"C:\Users\SHREYA S\OneDrive\Pictures\WhatsApp Image 2026-05-03 at 11.31.11 AM.jpeg",
+            asset_path("train_bottom.jpg"),
             (1530, 325),
             fallback_text="LBPH Classifier Trainer",
             bg="lightgray",

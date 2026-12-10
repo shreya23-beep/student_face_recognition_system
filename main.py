@@ -6,7 +6,7 @@ from tkinter import messagebox
 from attendance import Attendance
 from developer import Developer
 from face_recognition import Face_Recognition
-from face_utils import BANNER_IMAGE_PATH, DATA_DIR, create_image_label, load_photo
+from face_utils import BANNER_IMAGE_PATH, DATA_DIR, asset_path, create_image_label, load_photo
 from help import Help
 from student import Student
 from train import Train
@@ -34,7 +34,7 @@ class Face_Recognition_System:
 
         # bg img
         self.photoimg1 = load_photo(
-            r"C:\Users\SHREYA S\OneDrive\Pictures\WhatsApp Image 2026-05-03 at 10.01.15 AM.jpeg",
+            asset_path("bg_main.jpg"),
             (1530, 714),
         )
         if self.photoimg1 is not None:
@@ -72,7 +72,7 @@ class Face_Recognition_System:
 
         # student button
         self.photoimg2 = load_photo(
-            r"C:\Users\SHREYA S\OneDrive\Pictures\WhatsApp Image 2026-05-03 at 12.16.52 PM.jpeg",
+            asset_path("btn_student.jpg"),
             (220, 220),
         )
         b1 = Button(
@@ -97,7 +97,7 @@ class Face_Recognition_System:
 
         # Detect Face Button
         self.photoimg3 = load_photo(
-            r"C:\Users\SHREYA S\OneDrive\Pictures\WhatsApp Image 2026-05-03 at 11.28.45 AM.jpeg",
+            asset_path("btn_face_recog.jpg"),
             (220, 220),
         )
         b2 = Button(
@@ -122,7 +122,7 @@ class Face_Recognition_System:
 
         # Attendance Face Button
         self.photoimg4 = load_photo(
-            r"C:\Users\SHREYA S\OneDrive\Pictures\WhatsApp Image 2026-05-03 at 11.28.21 AM.jpeg",
+            asset_path("btn_attendance.jpg"),
             (220, 220),
         )
         b3 = Button(
@@ -147,7 +147,7 @@ class Face_Recognition_System:
 
         # Help Face Button
         self.photoimg5 = load_photo(
-            r"C:\Users\SHREYA S\OneDrive\Pictures\WhatsApp Image 2026-05-03 at 11.34.48 AM.jpeg",
+            asset_path("btn_help.jpg"),
             (220, 220),
         )
         b4 = Button(
@@ -172,7 +172,7 @@ class Face_Recognition_System:
 
         # Train Face Button
         self.photoimg6 = load_photo(
-            r"C:\Users\SHREYA S\OneDrive\Pictures\WhatsApp Image 2026-05-03 at 11.29.05 AM.jpeg",
+            asset_path("btn_train.jpg"),
             (220, 220),
         )
         b5 = Button(
@@ -197,7 +197,7 @@ class Face_Recognition_System:
 
         # Photos Face Button
         self.photoimg7 = load_photo(
-            r"C:\Users\SHREYA S\OneDrive\Pictures\WhatsApp Image 2026-05-03 at 11.36.11 AM.jpeg",
+            asset_path("btn_photos.jpg"),
             (220, 220),
         )
         b6 = Button(
@@ -222,7 +222,7 @@ class Face_Recognition_System:
 
         # Developer Face Button
         self.photoimg8 = load_photo(
-            r"C:\Users\SHREYA S\OneDrive\Pictures\WhatsApp Image 2026-05-03 at 11.32.51 AM.jpeg",
+            asset_path("btn_developer.jpg"),
             (220, 220),
         )
         b7 = Button(
@@ -247,7 +247,7 @@ class Face_Recognition_System:
 
         # Exit Face Button
         self.photoimg9 = load_photo(
-            r"C:\Users\SHREYA S\OneDrive\Pictures\WhatsApp Image 2026-05-03 at 11.34.18 AM.jpeg",
+            asset_path("btn_exit.jpg"),
             (220, 220),
         )
         b8 = Button(

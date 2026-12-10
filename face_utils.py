@@ -13,7 +13,13 @@ HAARCASCADE_PATH = os.path.join(BASE_DIR, "haarcascade_frontalface_default.xml")
 CLASSIFIER_PATH = os.path.join(BASE_DIR, "classifier.xml")
 LABELS_PATH = os.path.join(BASE_DIR, "labels.json")
 ATTENDANCE_CSV_PATH = os.path.join(BASE_DIR, "shreyaaa.csv")
-BANNER_IMAGE_PATH = os.path.join(BASE_DIR, "assets", "banner.jpg")
+ASSETS_DIR = os.path.join(BASE_DIR, "assets")
+BANNER_IMAGE_PATH = os.path.join(ASSETS_DIR, "banner.jpg")
+
+
+def asset_path(filename):
+    """Return absolute path to a bundled asset image inside assets/."""
+    return os.path.join(ASSETS_DIR, filename)
 
 FACE_SIZE = (200, 200)
 # Upper bound for LBPH distance on 200x200 histogram-equalized grayscale faces.

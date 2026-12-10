@@ -9,6 +9,7 @@ from face_utils import (
     FACE_SIZE,
     HAARCASCADE_PATH,
     CameraStream,
+    asset_path,
     create_back_button,
     create_image_label,
     get_db_connection,
@@ -47,7 +48,7 @@ class Student:
 
         f_lbl, self.photoimg = create_image_label(
             top_frame,
-            r"C:\Users\SHREYA S\OneDrive\Pictures\WhatsApp Image 2026-05-03 at 10.32.39 AM.jpeg",
+            asset_path("header_students.jpg"),
             (500, 130),
             fallback_text="Student Management",
             bg="white",
@@ -56,7 +57,7 @@ class Student:
 
         # bg img
         self.photoimg1 = load_photo(
-            r"C:\Users\SHREYA S\OneDrive\Pictures\WhatsApp Image 2026-05-03 at 10.01.15 AM.jpeg",
+            asset_path("bg_main.jpg"),
             (1530, 710),
         )
         if self.photoimg1 is not None:
@@ -90,7 +91,7 @@ class Student:
 
         f_lbl_left, self.photoimg_left = create_image_label(
             Left_frame,
-            r"C:\Users\SHREYA S\OneDrive\Pictures\WhatsApp Image 2026-05-03 at 12.16.52 PM.jpeg",
+            asset_path("btn_student.jpg"),
             (715, 115),
             fallback_text="Student Registration",
             bg="lightgray",
@@ -478,7 +479,7 @@ class Student:
 
         f_lbl_right, self.photoimg_right = create_image_label(
             Right_frame,
-            r"C:\Users\SHREYA S\OneDrive\Pictures\Screenshots\Screenshot 2026-05-13 233341.png",
+            asset_path("student_right.png"),
             (705, 120),
             fallback_text="Student Records",
             bg="lightgray",

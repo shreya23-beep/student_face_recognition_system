@@ -4,6 +4,14 @@
 {% block header_title %}FACE RECOGNITION{% endblock %}
 
 {% block content %}
+<div class="split-grid" style="margin-bottom: 18px;">
+  <div class="panel" style="padding: 10px;">
+    <img class="panel-banner-img" style="height: 150px; margin-bottom: 0;" src="{{ url_for('serve_assets', filename='recog_left.jpg') }}" alt="Face Recognition Visual" />
+  </div>
+  <div class="panel" style="padding: 10px;">
+    <img class="panel-banner-img" style="height: 150px; margin-bottom: 0;" src="{{ url_for('serve_assets', filename='recog_right.png') }}" alt="Face Mesh Visual" />
+  </div>
+</div>
 <div class="split-grid">
   <section class="panel">
     <h2>Live Browser Camera Recognition</h2>

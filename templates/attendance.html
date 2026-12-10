@@ -4,8 +4,17 @@
 {% block header_title %}ATTENDANCE MANAGEMENT SYSTEM{% endblock %}
 
 {% block content %}
+<div class="split-grid" style="margin-bottom: 18px;">
+  <div class="panel" style="padding: 10px;">
+    <img class="panel-banner-img" style="height: 130px; margin-bottom: 0;" src="{{ url_for('serve_assets', filename='header_students.jpg') }}" alt="Attendance Header Left" />
+  </div>
+  <div class="panel" style="padding: 10px;">
+    <img class="panel-banner-img" style="height: 130px; margin-bottom: 0;" src="{{ url_for('serve_assets', filename='attendance_top_right.jpg') }}" alt="Attendance Header Right" />
+  </div>
+</div>
 <div class="split-grid">
   <section class="panel">
+    <img class="panel-banner-img" src="{{ url_for('serve_assets', filename='attendance_left.jpg') }}" alt="Attendance Details" />
     <h2>Student Attendance Details</h2>
     <div class="form-grid">
       <div class="field">
