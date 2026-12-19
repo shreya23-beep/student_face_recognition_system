@@ -148,7 +148,7 @@
       </select>
       <input id="searchQuery" type="text" placeholder="Enter search text..." />
       <button class="btn" type="button" onclick="searchStudents()">Search</button>
-      <button class="btn btn-gray" type="button" onclick="loadStudents()">Show All</button>
+      <button class="btn btn-gray" type="button" onclick="showAllStudents()">Show All</button>
     </div>
 
     <div class="table-wrap">
@@ -252,10 +252,21 @@
   }
 
   async function loadStudents(url = "/api/students") {
-    const res = await fetch(url);
-    const data = await res.json();
-    document.getElementById("dbBadge").textContent = (data.db_backend || "db").toUpperCase();
-    renderTable(data.students || []);
+    try {
+      const res = await fetch(url);
+      const data = await res.json();
+      if (!res.ok) return showAlert(data.error || "Failed to load students.", "error");
+      document.getElementById("dbBadge").textContent = (data.db_backend || "db").toUpperCase();
+      renderTable(data.students || []);
+    } catch (err) {
+      showAlert("Network error while loading students.", "error");
+    }
+  }
+
+  async function showAllStudents() {
+    document.getElementById("searchBy").value = "";
+    document.getElementById("searchQuery").value = "";
+    await loadStudents();
   }
 
   async function searchStudents() {
@@ -270,30 +281,38 @@
 
   async function saveStudent() {
     clearAlert();
-    const res = await fetch("/api/students", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(getFormData()),
-    });
-    const data = await res.json();
-    if (!res.ok) return showAlert(data.error || "Failed to save student.", "error");
-    showAlert(data.message, "success");
-    await loadStudents();
+    try {
+      const res = await fetch("/api/students", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(getFormData()),
+      });
+      const data = await res.json();
+      if (!res.ok) return showAlert(data.error || "Failed to save student.", "error");
+      showAlert(data.message, "success");
+      await loadStudents();
+    } catch (err) {
+      showAlert("Could not save student. Please check your connection.", "error");
+    }
   }
 
   async function updateStudent() {
     clearAlert();
     const payload = getFormData();
     if (!payload.USN) return showAlert("Enter or select a USN to update.", "error");
-    const res = await fetch(`/api/students/${encodeURIComponent(payload.USN)}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json();
-    if (!res.ok) return showAlert(data.error || "Update failed.", "error");
-    showAlert(data.message, "success");
-    await loadStudents();
+    try {
+      const res = await fetch(`/api/students/${encodeURIComponent(payload.USN)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) return showAlert(data.error || "Update failed.", "error");
+      showAlert(data.message, "success");
+      await loadStudents();
+    } catch (err) {
+      showAlert("Could not update student. Please check your connection.", "error");
+    }
   }
 
   async function deleteStudent() {
@@ -301,12 +320,16 @@
     const usn = document.getElementById("USN").value.trim().toUpperCase();
     if (!usn) return showAlert("Select or enter a USN to delete.", "error");
     if (!confirm(`Delete student ${usn} and their photo samples?`)) return;
-    const res = await fetch(`/api/students/${encodeURIComponent(usn)}`, { method: "DELETE" });
-    const data = await res.json();
-    if (!res.ok) return showAlert(data.error || "Delete failed.", "error");
-    showAlert(data.message, "success");
-    resetForm();
-    await loadStudents();
+    try {
+      const res = await fetch(`/api/students/${encodeURIComponent(usn)}`, { method: "DELETE" });
+      const data = await res.json();
+      if (!res.ok) return showAlert(data.error || "Delete failed.", "error");
+      showAlert(data.message, "success");
+      resetForm();
+      await loadStudents();
+    } catch (err) {
+      showAlert("Could not delete student. Please check your connection.", "error");
+    }
   }
 
   function snapshotBase64(video) {

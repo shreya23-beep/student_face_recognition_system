@@ -383,6 +383,17 @@ tbody tr.selected-row {
   display: block;
 }
 
+.toast-alert {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 250;
+  width: min(92vw, 620px);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.24);
+  cursor: pointer;
+}
+
 .alert-success {
   background: #e6f7ec;
   color: #13612b;

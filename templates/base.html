@@ -25,11 +25,12 @@
   </header>
 
   <main class="container">
-    <div id="statusAlert" class="alert"></div>
+    <div id="statusAlert" class="alert toast-alert" onclick="clearAlert()"></div>
     {% block content %}{% endblock %}
   </main>
 
   <script>
+    let _alertTimer = null;
     function updateClock() {
       const el = document.getElementById("liveClock");
       if (!el) return;
@@ -48,12 +49,14 @@
       const box = document.getElementById("statusAlert");
       if (!box) return;
       box.textContent = msg;
-      box.className = `alert show alert-${type}`;
+      box.className = `alert toast-alert show alert-${type}`;
+      if (_alertTimer) clearTimeout(_alertTimer);
+      _alertTimer = setTimeout(clearAlert, 5500);
     }
 
     function clearAlert() {
       const box = document.getElementById("statusAlert");
-      if (box) box.className = "alert";
+      if (box) box.className = "alert toast-alert";
     }
   </script>
   {% block scripts %}{% endblock %}
