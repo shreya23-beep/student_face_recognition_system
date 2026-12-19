@@ -82,9 +82,18 @@ def serve_assets(filename):
 @app.route("/dataset-image/<path:filename>")
 def serve_dataset_image(filename):
     safe_name = os.path.basename(filename)
+    if safe_name and not os.path.exists(os.path.join(DATA_DIR, safe_name)):
+        repo.sync_face_samples_to_disk()
     if not safe_name or not os.path.exists(os.path.join(DATA_DIR, safe_name)):
         abort(404)
     return send_from_directory(DATA_DIR, safe_name)
+
+
+@app.after_request
+def _disable_api_cache(response):
+    if request.path.startswith("/api/") or request.path == "/health":
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    return response
 
 
 @app.route("/health")

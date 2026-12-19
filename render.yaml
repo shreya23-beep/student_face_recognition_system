@@ -10,3 +10,5 @@ services:
         value: 3.11.9
       - key: USE_SQLITE
         value: "1"
+      # For permanent storage across Render sleeps/redeploys, attach a Render PostgreSQL
+      # database and set DATABASE_URL in the Render dashboard.

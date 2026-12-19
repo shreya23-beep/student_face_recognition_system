@@ -4,9 +4,11 @@ import glob
 import io
 import os
 import sqlite3
+import ssl
 import threading
 from collections import Counter
 from datetime import datetime
+from urllib.parse import parse_qs, unquote, urlparse
 import cv2
 import numpy as np
 from PIL import Image
@@ -65,54 +67,220 @@ def _get_cascade():
     return _CASCADE
 
 
+def _parse_postgres_url(db_url):
+    """Parse DATABASE_URL into pg8000 connection kwargs."""
+    parsed = urlparse(db_url)
+    qs = parse_qs(parsed.query)
+    sslmode = (qs.get("sslmode") or [""])[0].lower()
+    host = parsed.hostname or "localhost"
+    require_ssl = sslmode in ("require", "verify-ca", "verify-full") or ".render.com" in host
+    return {
+        "user": unquote(parsed.username or ""),
+        "password": unquote(parsed.password or ""),
+        "host": host,
+        "port": parsed.port or 5432,
+        "database": parsed.path.lstrip("/"),
+        "require_ssl": require_ssl,
+    }
+
+
+def _connect_postgres(db_url):
+    import pg8000.dbapi
+
+    cfg = _parse_postgres_url(db_url)
+    require_ssl = cfg.pop("require_ssl")
+    if require_ssl:
+        return pg8000.dbapi.connect(**cfg, ssl_context=ssl.create_default_context())
+    try:
+        return pg8000.dbapi.connect(**cfg)
+    except Exception:
+        return pg8000.dbapi.connect(**cfg, ssl_context=ssl.create_default_context())
+
+
+def _read_csv_file_rows(path):
+    rows = []
+    if not os.path.exists(path):
+        return rows
+    with open(path, mode="r", encoding="utf-8-sig", newline="") as f:
+        for row in csv.reader(f):
+            if not row or all(x.strip() == "" for x in row):
+                continue
+            first = str(row[0]).strip().lower()
+            if first in ("id", "usn", "attendanceid", "attendance id"):
+                continue
+            if len(row) >= 7:
+                row = [row[0], row[2], row[3], row[4], row[5], row[6]]
+            if len(row) >= 6:
+                rows.append([str(c).strip() for c in row[:6]])
+    return rows
+
+
 class StudentRepository:
-    """Data access layer using MySQL when reachable, with automatic SQLite fallback for cloud hosting."""
+    """Persistent repository using PostgreSQL (DATABASE_URL), MySQL, or SQLite fallback."""
 
     def __init__(self):
-        self.backend = "mysql"
-        self._init_sqlite_schema()
+        self.backend = "sqlite"
+        self._initialized_keys = set()
+
+    def _raw_connect(self):
+        db_url = os.environ.get("DATABASE_URL", "").strip()
+        if db_url:
+            conn = _connect_postgres(db_url)
+            self.backend = "postgres"
+            return conn, "postgres", db_url
+
+        if os.environ.get("USE_SQLITE") == "1":
+            self.backend = "sqlite"
+            return sqlite3.connect(SQLITE_DB_PATH), "sqlite", SQLITE_DB_PATH
+
+        try:
+            conn = get_db_connection()
+            self.backend = "mysql"
+            return conn, "mysql", "mysql"
+        except Exception:
+            self.backend = "sqlite"
+            return sqlite3.connect(SQLITE_DB_PATH), "sqlite", SQLITE_DB_PATH
 
     def _init_sqlite_schema(self):
         conn = sqlite3.connect(SQLITE_DB_PATH)
         try:
-            conn.execute(
-                """
-                CREATE TABLE IF NOT EXISTS student (
-                    Dep TEXT,
-                    Course TEXT,
-                    Year TEXT,
-                    Semester TEXT,
-                    USN TEXT PRIMARY KEY,
-                    Name TEXT,
-                    Division TEXT,
-                    Gender TEXT,
-                    Dob TEXT,
-                    Email TEXT,
-                    Phone TEXT,
-                    Address TEXT,
-                    Teacher TEXT,
-                    PhotoSample TEXT
-                )
-                """
-            )
+            self._create_tables(conn, "sqlite")
             conn.commit()
         finally:
             conn.close()
 
+    def _create_tables(self, conn, kind):
+        blob_type = {"postgres": "BYTEA", "mysql": "LONGBLOB", "sqlite": "BLOB"}[kind]
+        id_col = {
+            "postgres": "id SERIAL PRIMARY KEY",
+            "mysql": "id INT AUTO_INCREMENT PRIMARY KEY",
+            "sqlite": "id INTEGER PRIMARY KEY AUTOINCREMENT",
+        }[kind]
+        cur = conn.cursor()
+        cur.execute(
+            """
+            CREATE TABLE IF NOT EXISTS student (
+                Dep VARCHAR(45),
+                Course VARCHAR(45),
+                Year VARCHAR(45),
+                Semester VARCHAR(45),
+                USN VARCHAR(45) PRIMARY KEY,
+                Name VARCHAR(100),
+                Division VARCHAR(45),
+                Gender VARCHAR(45),
+                Dob VARCHAR(45),
+                Email VARCHAR(100),
+                Phone VARCHAR(45),
+                Address VARCHAR(200),
+                Teacher VARCHAR(100),
+                PhotoSample VARCHAR(45)
+            )
+            """
+        )
+        cur.execute(
+            f"""
+            CREATE TABLE IF NOT EXISTS face_samples (
+                usn VARCHAR(45) NOT NULL,
+                sample_index INT NOT NULL,
+                image_bytes {blob_type} NOT NULL,
+                PRIMARY KEY (usn, sample_index)
+            )
+            """
+        )
+        cur.execute(
+            f"""
+            CREATE TABLE IF NOT EXISTS model_artifacts (
+                name VARCHAR(100) PRIMARY KEY,
+                content {blob_type} NOT NULL,
+                updated_at VARCHAR(45)
+            )
+            """
+        )
+        cur.execute(
+            f"""
+            CREATE TABLE IF NOT EXISTS attendance (
+                {id_col},
+                usn VARCHAR(45) NOT NULL,
+                name VARCHAR(100),
+                department VARCHAR(45),
+                time VARCHAR(45),
+                date VARCHAR(45),
+                status VARCHAR(45)
+            )
+            """
+        )
+
+    def _seed_initial_data(self, conn, kind):
+        ph = self._placeholder(kind)
+        cur = conn.cursor()
+
+        # Seed students from bundled SQLite DB if external DB starts empty
+        if kind == "postgres":
+            cur.execute("SELECT COUNT(*) FROM student")
+            if cur.fetchone()[0] == 0 and os.path.exists(SQLITE_DB_PATH):
+                sc = sqlite3.connect(SQLITE_DB_PATH)
+                try:
+                    srows = sc.execute(
+                        f"SELECT {', '.join(STUDENT_COLUMNS)} FROM student"
+                    ).fetchall()
+                finally:
+                    sc.close()
+                if srows:
+                    phs = ", ".join([ph] * len(STUDENT_COLUMNS))
+                    for r in srows:
+                        cur.execute(f"INSERT INTO student VALUES ({phs})", r)
+
+        # Seed attendance table from bundled shreyaaa.csv only if table is empty
+        cur.execute("SELECT COUNT(*) FROM attendance")
+        if cur.fetchone()[0] == 0:
+            csv_rows = _read_csv_file_rows(ATTENDANCE_CSV_PATH)
+            if csv_rows:
+                phs = ", ".join([ph] * 6)
+                for r in csv_rows:
+                    cur.execute(
+                        f"INSERT INTO attendance (usn, name, department, time, date, status) VALUES ({phs})",
+                        tuple(r[:6]),
+                    )
+
+        # Restore model artifacts or seed DB from bundled files if absent in DB
+        for fname, fpath in (("classifier.xml", CLASSIFIER_PATH), ("labels.json", LABELS_PATH)):
+            cur.execute(f"SELECT content FROM model_artifacts WHERE name={ph}", (fname,))
+            row = cur.fetchone()
+            if row and row[0]:
+                with open(fpath, "wb") as f:
+                    f.write(bytes(row[0]))
+            elif os.path.exists(fpath):
+                with open(fpath, "rb") as f:
+                    blob = f.read()
+                cur.execute(
+                    f"INSERT INTO model_artifacts (name, content, updated_at) VALUES ({ph}, {ph}, {ph})",
+                    (fname, blob, datetime.now().isoformat()),
+                )
+
+        # Restore captured face samples from DB to data/ if present in DB
+        cur.execute("SELECT usn, sample_index, image_bytes FROM face_samples")
+        db_samples = cur.fetchall()
+        if db_samples:
+            os.makedirs(DATA_DIR, exist_ok=True)
+            for usn, idx, blob in db_samples:
+                out_p = os.path.join(DATA_DIR, f"user.{normalize_usn(usn)}.{int(idx)}.jpg")
+                if not os.path.exists(out_p) and blob:
+                    with open(out_p, "wb") as f:
+                        f.write(bytes(blob))
+
     def _connect(self):
-        if os.environ.get("USE_SQLITE") == "1":
-            self.backend = "sqlite"
-            return sqlite3.connect(SQLITE_DB_PATH), "sqlite"
-        try:
-            conn = get_db_connection()
-            self.backend = "mysql"
-            return conn, "mysql"
-        except Exception:
-            self.backend = "sqlite"
-            return sqlite3.connect(SQLITE_DB_PATH), "sqlite"
+        conn, kind, key = self._raw_connect()
+        if (kind, key) not in self._initialized_keys:
+            with _LOCK:
+                if (kind, key) not in self._initialized_keys:
+                    self._create_tables(conn, kind)
+                    self._seed_initial_data(conn, kind)
+                    conn.commit()
+                    self._initialized_keys.add((kind, key))
+        return conn, kind
 
     def _placeholder(self, kind):
-        return "%s" if kind == "mysql" else "?"
+        return "?" if kind == "sqlite" else "%s"
 
     def list_students(self):
         conn, kind = self._connect()
@@ -237,11 +405,139 @@ class StudentRepository:
             cur = conn.cursor()
             cur.execute(f"DELETE FROM student WHERE USN={ph}", (usn,))
             affected = cur.rowcount
+            cur.execute(f"DELETE FROM face_samples WHERE usn={ph}", (usn,))
             conn.commit()
         finally:
             conn.close()
-        remove_student_photos(usn)
+        remove_student_photos(usn, include_db=False)
         return affected
+
+    def save_face_sample_bytes(self, usn, sample_index, image_bytes, clear_existing=False):
+        usn = normalize_usn(usn)
+        conn, kind = self._connect()
+        ph = self._placeholder(kind)
+        try:
+            cur = conn.cursor()
+            if clear_existing:
+                cur.execute(f"DELETE FROM face_samples WHERE usn={ph}", (usn,))
+            else:
+                cur.execute(
+                    f"DELETE FROM face_samples WHERE usn={ph} AND sample_index={ph}",
+                    (usn, int(sample_index)),
+                )
+            cur.execute(
+                f"INSERT INTO face_samples (usn, sample_index, image_bytes) VALUES ({ph}, {ph}, {ph})",
+                (usn, int(sample_index), image_bytes),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+    def delete_face_samples_db(self, usn):
+        usn = normalize_usn(usn)
+        conn, kind = self._connect()
+        ph = self._placeholder(kind)
+        try:
+            cur = conn.cursor()
+            cur.execute(f"DELETE FROM face_samples WHERE usn={ph}", (usn,))
+            conn.commit()
+        finally:
+            conn.close()
+
+    def sync_face_samples_to_disk(self):
+        conn, _ = self._connect()
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT usn, sample_index, image_bytes FROM face_samples ORDER BY usn, sample_index")
+            rows = cur.fetchall()
+        finally:
+            conn.close()
+
+        if rows:
+            os.makedirs(DATA_DIR, exist_ok=True)
+            for usn, idx, blob in rows:
+                p = os.path.join(DATA_DIR, f"user.{normalize_usn(usn)}.{int(idx)}.jpg")
+                if not os.path.exists(p) and blob:
+                    with open(p, "wb") as f:
+                        f.write(bytes(blob))
+
+    def save_model_artifact(self, name, file_path):
+        with open(file_path, "rb") as f:
+            blob = f.read()
+        conn, kind = self._connect()
+        ph = self._placeholder(kind)
+        try:
+            cur = conn.cursor()
+            cur.execute(f"DELETE FROM model_artifacts WHERE name={ph}", (name,))
+            cur.execute(
+                f"INSERT INTO model_artifacts (name, content, updated_at) VALUES ({ph}, {ph}, {ph})",
+                (name, blob, datetime.now().isoformat()),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+    def restore_model_artifacts(self):
+        conn, kind = self._connect()
+        ph = self._placeholder(kind)
+        try:
+            cur = conn.cursor()
+            for fname, fpath in (("classifier.xml", CLASSIFIER_PATH), ("labels.json", LABELS_PATH)):
+                if not os.path.exists(fpath):
+                    cur.execute(f"SELECT content FROM model_artifacts WHERE name={ph}", (fname,))
+                    row = cur.fetchone()
+                    if row and row[0]:
+                        with open(fpath, "wb") as f:
+                            f.write(bytes(row[0]))
+        finally:
+            conn.close()
+
+    def list_attendance(self):
+        conn, _ = self._connect()
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT usn, name, department, time, date, status FROM attendance ORDER BY id")
+            return [[str(c or "").strip() for c in r] for r in cur.fetchall()]
+        finally:
+            conn.close()
+
+    def replace_attendance(self, rows):
+        conn, kind = self._connect()
+        ph = self._placeholder(kind)
+        phs = ", ".join([ph] * 6)
+        try:
+            cur = conn.cursor()
+            cur.execute("DELETE FROM attendance")
+            for r in rows:
+                cur.execute(
+                    f"INSERT INTO attendance (usn, name, department, time, date, status) VALUES ({phs})",
+                    tuple(str(c).strip() for c in r[:6]),
+                )
+            conn.commit()
+        finally:
+            conn.close()
+
+    def add_attendance_if_missing_today(self, usn, name, dep, time_str, today_str):
+        usn_str = normalize_usn(usn)
+        conn, kind = self._connect()
+        ph = self._placeholder(kind)
+        try:
+            cur = conn.cursor()
+            cur.execute(
+                f"SELECT id FROM attendance WHERE usn={ph} AND date={ph}",
+                (usn_str, today_str),
+            )
+            if cur.fetchone() is not None:
+                return False
+            phs = ", ".join([ph] * 6)
+            cur.execute(
+                f"INSERT INTO attendance (usn, name, department, time, date, status) VALUES ({phs})",
+                (usn_str, name, dep, time_str, today_str, "Present"),
+            )
+            conn.commit()
+            return True
+        finally:
+            conn.close()
 
     def get_students_map(self):
         return {
@@ -254,15 +550,16 @@ class StudentRepository:
 repo = StudentRepository()
 
 
-def remove_student_photos(usn):
+def remove_student_photos(usn, include_db=True):
     usn = normalize_usn(usn)
-    if not os.path.isdir(DATA_DIR):
-        return
-    for p in glob.glob(os.path.join(DATA_DIR, f"user.{usn}.*.jpg")):
-        try:
-            os.remove(p)
-        except OSError:
-            pass
+    if os.path.isdir(DATA_DIR):
+        for p in glob.glob(os.path.join(DATA_DIR, f"user.{usn}.*.jpg")):
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+    if include_db:
+        repo.delete_face_samples_db(usn)
 
 
 def decode_base64_image(data_url):
@@ -279,7 +576,7 @@ def decode_base64_image(data_url):
 
 
 def detect_largest_face(img_bgr):
-    """Return (box_dict_or_None, gray_image) for the largest face in a frame."""
+    """Return (box_tuple_or_None, gray_image) for the largest face in a frame."""
     cascade = _get_cascade()
     gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
     detect_gray = cv2.equalizeHist(gray)
@@ -293,7 +590,7 @@ def detect_largest_face(img_bgr):
 
 
 def save_face_sample(usn, img_bgr, sample_index, clear_existing=False):
-    """Crop, resize, and save one training sample image for a student USN."""
+    """Crop, resize, and persist one training sample image for a student USN."""
     usn = normalize_usn(usn)
     if not is_valid_usn(usn):
         return {"saved": False, "error": "USN must follow format like 4GW25CS097."}
@@ -305,12 +602,21 @@ def save_face_sample(usn, img_bgr, sample_index, clear_existing=False):
     x, y, w, h = box
     os.makedirs(DATA_DIR, exist_ok=True)
     if clear_existing:
-        remove_student_photos(usn)
+        remove_student_photos(usn, include_db=False)
 
     cropped = gray[y : y + h, x : x + w]
     resized = cv2.resize(cropped, FACE_SIZE, interpolation=cv2.INTER_AREA)
+    ok, buf = cv2.imencode(".jpg", resized)
+    if not ok:
+        return {"saved": False, "error": "Failed to encode face sample."}
+    jpg_bytes = buf.tobytes()
+
     out_path = os.path.join(DATA_DIR, f"user.{usn}.{int(sample_index)}.jpg")
-    cv2.imwrite(out_path, resized)
+    with open(out_path, "wb") as f:
+        f.write(jpg_bytes)
+
+    repo.save_face_sample_bytes(usn, int(sample_index), jpg_bytes, clear_existing=clear_existing)
+
     return {
         "saved": True,
         "usn": usn,
@@ -320,7 +626,8 @@ def save_face_sample(usn, img_bgr, sample_index, clear_existing=False):
 
 
 def get_dataset_summary():
-    """Return per-USN sample counts and filenames from data/."""
+    """Return per-USN sample counts and filenames from data/ (restoring from DB if needed)."""
+    repo.sync_face_samples_to_disk()
     if not os.path.isdir(DATA_DIR):
         return {}
     summary = {}
@@ -336,6 +643,7 @@ def get_dataset_summary():
 
 def train_lbph_model():
     """Train LBPH classifier on registered dataset images and save classifier.xml + labels.json."""
+    repo.sync_face_samples_to_disk()
     if not os.path.isdir(DATA_DIR):
         raise ValueError("Dataset directory 'data/' not found. Capture student photos first.")
 
@@ -388,6 +696,9 @@ def train_lbph_model():
         save_label_map(label_to_usn)
         _MODEL_CACHE["mtime"] = None
 
+    repo.save_model_artifact("classifier.xml", CLASSIFIER_PATH)
+    repo.save_model_artifact("labels.json", LABELS_PATH)
+
     return {
         "samples_trained": len(faces),
         "usns": unique_usns,
@@ -396,6 +707,7 @@ def train_lbph_model():
 
 
 def _load_model_cached():
+    repo.restore_model_artifacts()
     if not os.path.exists(CLASSIFIER_PATH):
         raise FileNotFoundError("Missing classifier.xml. Please train the dataset first.")
     labels = load_label_map()
@@ -414,32 +726,23 @@ def _load_model_cached():
 
 
 def read_attendance_csv():
-    """Return list of 6-element attendance rows from shreyaaa.csv."""
-    rows = []
-    if not os.path.exists(ATTENDANCE_CSV_PATH):
-        return rows
-    with open(ATTENDANCE_CSV_PATH, mode="r", encoding="utf-8-sig", newline="") as f:
-        for row in csv.reader(f):
-            if not row or all(x.strip() == "" for x in row):
-                continue
-            first = str(row[0]).strip().lower()
-            if first in ("id", "usn", "attendanceid", "attendance id"):
-                continue
-            if len(row) >= 7:
-                row = [row[0], row[2], row[3], row[4], row[5], row[6]]
-            if len(row) >= 6:
-                rows.append([str(c).strip() for c in row[:6]])
-    return rows
+    """Return all attendance rows from persistent database storage."""
+    return repo.list_attendance()
 
 
-def write_attendance_csv(rows):
-    """Overwrite shreyaaa.csv with standard 6-column header and rows."""
+def _mirror_attendance_file(rows):
     with _LOCK:
         with open(ATTENDANCE_CSV_PATH, mode="w", encoding="utf-8", newline="") as f:
             writer = csv.writer(f)
             writer.writerow(["USN", "Name", "Department", "Time", "Date", "Status"])
             for row in rows:
                 writer.writerow([str(c).strip() for c in row[:6]])
+
+
+def write_attendance_csv(rows):
+    """Overwrite attendance records in DB and mirror to shreyaaa.csv."""
+    repo.replace_attendance(rows)
+    _mirror_attendance_file(rows)
 
 
 def parse_uploaded_csv(file_bytes):
@@ -460,34 +763,14 @@ def parse_uploaded_csv(file_bytes):
 
 
 def mark_attendance_csv(usn, name, dep):
-    """Mark a student Present once per calendar day in shreyaaa.csv."""
+    """Mark a student Present once per calendar day in persistent storage."""
     now = datetime.now()
     today_str = now.strftime("%d/%m/%Y")
     time_str = now.strftime("%H:%M:%S")
-    usn_str = normalize_usn(usn)
-
-    with _LOCK:
-        existing = read_attendance_csv()
-        for r in existing:
-            if normalize_usn(r[0]) == usn_str and str(r[4]).strip() == today_str:
-                return False
-
-        file_exists = (
-            os.path.exists(ATTENDANCE_CSV_PATH)
-            and os.path.getsize(ATTENDANCE_CSV_PATH) > 0
-        )
-        if file_exists:
-            with open(ATTENDANCE_CSV_PATH, "rb+") as fb:
-                fb.seek(-1, os.SEEK_END)
-                if fb.read(1) not in (b"\n", b"\r"):
-                    fb.write(b"\r\n")
-
-        with open(ATTENDANCE_CSV_PATH, mode="a", encoding="utf-8", newline="") as f:
-            writer = csv.writer(f)
-            if not file_exists:
-                writer.writerow(["USN", "Name", "Department", "Time", "Date", "Status"])
-            writer.writerow([usn_str, name, dep, time_str, today_str, "Present"])
-        return True
+    inserted = repo.add_attendance_if_missing_today(usn, name, dep, time_str, today_str)
+    if inserted:
+        _mirror_attendance_file(repo.list_attendance())
+    return inserted
 
 
 def recognize_faces_in_frame(img_bgr):
